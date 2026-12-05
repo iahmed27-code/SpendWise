@@ -1,0 +1,9 @@
+.gradle/
+.idea/
+.kotlin/
+.vscode/
+build/
+app/build/
+local.properties
+*.iml
+SpendWise_SourceCode.zip

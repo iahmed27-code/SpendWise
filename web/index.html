@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpendWise — Personal Expense Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="avatar">SW</div>
+        <div>
+          <div class="subtitle" data-i18n="monthlySummary">Monthly Summary</div>
+          <div class="title">SpendWise</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="langBtn" class="icon-btn" title="Language">AR</button>
+        <button id="currencyBtn" class="icon-btn" title="Currency">SAR</button>
+        <button id="themeBtn" class="icon-btn" title="Theme">☾</button>
+      </div>
+    </header>
+
+    <main id="view-home" class="view active">
+      <section class="hero-card">
+        <div class="hero-top">
+          <span class="hero-label" data-i18n="totalBalance">Monthly Balance</span>
+          <span id="heroBadge" class="lime-pill">+0 • -0</span>
+        </div>
+        <div id="heroBalance" class="hero-balance">SAR 0<span class="dec">.00</span></div>
+        <div class="hero-actions">
+          <button id="openAddBtn" class="pill-btn white">+ <span data-i18n="add">Add</span></button>
+          <button id="goBudgetsBtn" class="pill-btn dark" data-i18n="budgets">Budgets</button>
+        </div>
+      </section>
+
+      <div class="section-head">
+        <h2 data-i18n="budgets">Budgets</h2>
+        <button class="link-btn" onclick="switchTab('budgets')" data-i18n="edit">Edit</button>
+      </div>
+      <div id="homePockets" class="pockets-grid"></div>
+
+      <div class="section-head">
+        <h2 data-i18n="recentTransactions">Recent Transactions</h2>
+        <button class="link-btn" onclick="switchTab('insights')" data-i18n="reports">Insights</button>
+      </div>
+      <div id="homeTransactions" class="tx-list"></div>
+    </main>
+
+    <main id="view-budgets" class="view">
+      <section class="card ring-card">
+        <div class="ring-row">
+          <div>
+            <div class="muted" data-i18n="overallBudget">Overall Monthly Budget</div>
+            <div id="budgetSpentBig" class="big-num">SAR 0<span class="dec">.00</span></div>
+          </div>
+          <div class="ring-wrap">
+            <svg class="ring-svg" viewBox="0 0 80 80">
+              <circle class="ring-bg" cx="40" cy="40" r="33" />
+              <circle id="ringProgress" class="ring-fg" cx="40" cy="40" r="33" />
+            </svg>
+            <span id="ringPercent" class="ring-text">0%</span>
+          </div>
+        </div>
+        <div class="bar-track"><div id="overallBarFill" class="bar-fill"></div></div>
+        <div class="ring-meta">
+          <span id="overallLimitText">Limit: SAR 0.00</span>
+          <span id="overallLeftText">Remaining: SAR 0.00</span>
+        </div>
+        <button id="setOverallBtn" class="pill-btn primary full" data-i18n="setBudget">Set Budget</button>
+      </section>
+
+      <div class="section-head">
+        <h2 data-i18n="categoryBudgets">Category Budgets</h2>
+      </div>
+      <div id="categoryBudgetsList" class="tx-list"></div>
+    </main>
+
+    <main id="view-insights" class="view">
+      <section class="card">
+        <div class="hero-top">
+          <span class="muted" data-i18n="totalExpense">Total Expense</span>
+          <span id="insightsIncomePill" class="lime-pill">Income: SAR 0</span>
+        </div>
+        <div id="insightsExpenseBig" class="big-num">SAR 0<span class="dec">.00</span></div>
+        <div class="toggle-pills">
+          <button id="weeklyToggle" class="toggle-pill active" data-i18n="weekly">Weekly</button>
+          <button id="monthlyToggle" class="toggle-pill" data-i18n="monthly">Monthly</button>
+        </div>
+        <div id="barChart" class="bar-chart"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="whereItWent">Expenses by Category</h2>
+        <div id="segmentedBar" class="segmented-bar"></div>
+        <div id="categoryBreakdown" class="breakdown-list"></div>
+      </section>
+
+      <div class="export-row">
+        <button id="exportCsvBtn" class="pill-btn primary flex1" data-i18n="exportCsv">Export CSV</button>
+        <button id="resetDemoBtn" class="pill-btn outline flex1" data-i18n="resetDemo">Reset Demo</button>
+      </div>
+    </main>
+
+    <nav class="floating-nav">
+      <button class="nav-pill active" data-tab="home" onclick="switchTab('home')">
+        <span>⌂</span><span class="nav-label" data-i18n="home">Home</span>
+      </button>
+      <button class="nav-pill" data-tab="budgets" onclick="switchTab('budgets')">
+        <span>◫</span><span class="nav-label" data-i18n="budgets">Budgets</span>
+      </button>
+      <button class="nav-pill" data-tab="insights" onclick="switchTab('insights')">
+        <span>◔</span><span class="nav-label" data-i18n="reports">Insights</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="txModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 data-i18n="addTransaction">Add Transaction</h3>
+      <div class="type-row">
+        <button type="button" id="typeExpenseBtn" class="type-btn active" data-i18n="expense">Expense</button>
+        <button type="button" id="typeIncomeBtn" class="type-btn" data-i18n="income">Income</button>
+      </div>
+      <input id="txAmount" type="number" step="0.01" placeholder="0.00" />
+      <select id="txCategory"></select>
+      <input id="txDate" type="date" />
+      <input id="txNote" type="text" placeholder="Notes" />
+      <div class="modal-actions">
+        <button id="cancelTxBtn" class="pill-btn outline flex1" data-i18n="cancel">Cancel</button>
+        <button id="saveTxBtn" class="pill-btn primary flex1" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
