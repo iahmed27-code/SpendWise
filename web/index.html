@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SpendWise — Personal Expense Tracker</title>
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -139,8 +140,10 @@
   <div id="scanModal" class="modal-backdrop">
     <div class="modal-card">
       <h3 data-i18n="scanReceipt">Scan Receipt</h3>
-      <input id="receiptFileInput" type="file" accept="image/*" />
+      <input id="receiptFileInput" type="file" accept="image/*" capture="environment" />
       <div id="scanPreviewWrap" class="scan-preview"></div>
+      <div id="scanStatus" class="scan-status"></div>
+      <pre id="scanRawText" class="scan-raw"></pre>
       <input id="scanAmount" type="number" step="0.01" placeholder="Extracted Amount" />
       <input id="scanDate" type="date" />
       <div class="modal-actions">

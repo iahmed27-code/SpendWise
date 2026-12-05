@@ -689,9 +689,29 @@ body {
 
 .scan-preview img {
   width: 100%;
-  max-height: 160px;
+  max-height: 150px;
   object-fit: cover;
   border-radius: 14px;
+}
+
+.scan-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--emerald);
+  min-height: 16px;
+}
+
+.scan-raw {
+  display: none;
+  max-height: 90px;
+  overflow-y: auto;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: pre-wrap;
 }
 
 @media print {
@@ -705,6 +725,7 @@ body {
 }
 
 </style>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -839,8 +860,10 @@ body {
   <div id="scanModal" class="modal-backdrop">
     <div class="modal-card">
       <h3 data-i18n="scanReceipt">Scan Receipt</h3>
-      <input id="receiptFileInput" type="file" accept="image/*" />
+      <input id="receiptFileInput" type="file" accept="image/*" capture="environment" />
       <div id="scanPreviewWrap" class="scan-preview"></div>
+      <div id="scanStatus" class="scan-status"></div>
+      <pre id="scanRawText" class="scan-raw"></pre>
       <input id="scanAmount" type="number" step="0.01" placeholder="Extracted Amount" />
       <input id="scanDate" type="date" />
       <div class="modal-actions">
@@ -1346,29 +1369,128 @@ document.getElementById("saveTxBtn").onclick = () => {
 };
 
 const scanModal = document.getElementById("scanModal");
+
+function normalizeArabicDigits(str) {
+  return str
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776));
+}
+
+function extractReceiptAmount(text) {
+  const lines = text.split(/\r?\n/);
+  const priority = ["grand total", "net total", "total due", "amount due", "total amount", "total", "balance due"];
+  const secondary = ["amount", "sum", "balance", "due", "paid", "subtotal", "mada", "visa", "mastercard", "cash"];
+  const numRe = /(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})|\d{1,7}(?:[.,]\d{1,2})?)/g;
+
+  const findOnLines = (keywords) => {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const low = lines[i].toLowerCase();
+      if (keywords.some(k => low.includes(k))) {
+        const matches = [...lines[i].matchAll(numRe)].map(m => parseFloat(m[1].replace(/,(?=\d{3})/g, "").replace(",", "."))).filter(n => n > 0);
+        if (matches.length) return matches[matches.length - 1];
+        if (i + 1 < lines.length) {
+          const nextMatches = [...lines[i + 1].matchAll(numRe)].map(m => parseFloat(m[1].replace(/,(?=\d{3})/g, "").replace(",", "."))).filter(n => n > 0);
+          if (nextMatches.length) return nextMatches[0];
+        }
+      }
+    }
+    return null;
+  };
+
+  const p1 = findOnLines(priority);
+  if (p1) return p1;
+  const p2 = findOnLines(secondary);
+  if (p2) return p2;
+
+  const decs = [...text.matchAll(/(\d{1,6}[.,]\d{2})/g)]
+    .map(m => parseFloat(m[1].replace(",", ".")))
+    .filter(n => n > 0 && n < 1000000);
+  return decs.length ? Math.max(...decs) : null;
+}
+
+function extractReceiptDate(text) {
+  const iso = text.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (iso) {
+    const [, y, m, d] = iso;
+    return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+  const dmy = text.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if (dmy) {
+    const [, a, b, y] = dmy;
+    const m = parseInt(b, 10) > 12 ? a : b;
+    const d = parseInt(b, 10) > 12 ? b : a;
+    return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+  }
+  return null;
+}
+
 document.getElementById("openScanBtn").onclick = () => {
   document.getElementById("scanPreviewWrap").innerHTML = "";
-  document.getElementById("scanAmount").value = "48.50";
+  document.getElementById("scanStatus").textContent = "";
+  const rawEl = document.getElementById("scanRawText");
+  rawEl.style.display = "none";
+  rawEl.textContent = "";
+  document.getElementById("scanAmount").value = "";
   document.getElementById("scanDate").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("receiptFileInput").value = "";
   scanModal.classList.add("open");
 };
+
 document.getElementById("cancelScanBtn").onclick = () => scanModal.classList.remove("open");
-document.getElementById("receiptFileInput").onchange = (e) => {
+
+document.getElementById("receiptFileInput").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  const statusEl = document.getElementById("scanStatus");
+  const rawEl = document.getElementById("scanRawText");
+  rawEl.style.display = "none";
+  rawEl.textContent = "";
+
   const reader = new FileReader();
   reader.onload = () => {
     document.getElementById("scanPreviewWrap").innerHTML = `<img src="${reader.result}" alt="Receipt" />`;
   };
   reader.readAsDataURL(file);
+
+  if (typeof Tesseract === "undefined") {
+    statusEl.textContent = "OCR engine unavailable offline. Enter manually.";
+    return;
+  }
+
+  try {
+    statusEl.textContent = state.lang === "ar" ? "جاري قراءة الإيصال... 0%" : "Scanning receipt... 0%";
+    const result = await Tesseract.recognize(file, "eng", {
+      logger: (m) => {
+        if (m.status === "recognizing text") {
+          const pct = Math.round((m.progress || 0) * 100);
+          statusEl.textContent = state.lang === "ar" ? `جاري قراءة الإيصال... ${pct}%` : `Scanning receipt... ${pct}%`;
+        }
+      }
+    });
+    const cleanText = normalizeArabicDigits(result.data.text || "");
+    rawEl.textContent = cleanText.trim();
+    rawEl.style.display = cleanText.trim() ? "block" : "none";
+
+    const amt = extractReceiptAmount(cleanText);
+    const dt = extractReceiptDate(cleanText);
+    if (amt !== null) document.getElementById("scanAmount").value = amt.toFixed(2);
+    if (dt !== null) document.getElementById("scanDate").value = dt;
+
+    statusEl.textContent = amt !== null
+      ? (state.lang === "ar" ? "تم استخراج البيانات بنجاح ✓" : "Receipt scanned successfully ✓")
+      : (state.lang === "ar" ? "تعذر اكتشاف المبلغ تلقائياً — أدخله يدوياً" : "Could not detect total automatically — enter manually");
+  } catch (err) {
+    statusEl.textContent = state.lang === "ar" ? "حدث خطأ أثناء المسح" : "OCR scan failed";
+  }
 };
+
 document.getElementById("confirmScanBtn").onclick = () => {
   const amt = document.getElementById("scanAmount").value;
   const dt = document.getElementById("scanDate").value;
   scanModal.classList.remove("open");
   document.getElementById("openAddBtn").click();
-  document.getElementById("txAmount").value = amt;
-  document.getElementById("txDate").value = dt;
+  if (amt) document.getElementById("txAmount").value = amt;
+  if (dt) document.getElementById("txDate").value = dt;
 };
 
 render();
