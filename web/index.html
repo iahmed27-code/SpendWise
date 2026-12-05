@@ -17,9 +17,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <button id="langBtn" class="icon-btn" title="Language">AR</button>
-        <button id="currencyBtn" class="icon-btn" title="Currency">SAR</button>
-        <button id="themeBtn" class="icon-btn" title="Theme">☾</button>
+        <button id="openSettingsBtn" class="icon-btn circle" title="Settings">⚙</button>
       </div>
     </header>
 
@@ -31,8 +29,8 @@
         </div>
         <div id="heroBalance" class="hero-balance">SAR 0<span class="dec">.00</span></div>
         <div class="hero-actions">
-          <button id="openAddBtn" class="pill-btn white">+ <span data-i18n="add">Add</span></button>
-          <button id="goBudgetsBtn" class="pill-btn dark" data-i18n="budgets">Budgets</button>
+          <button id="openAddBtn" class="pill-btn white">+ <span data-i18n="addTransaction">Add Transaction</span></button>
+          <button id="openScanBtn" class="pill-btn dark" data-i18n="scanReceipt">Scan Receipt</button>
         </div>
       </section>
 
@@ -44,7 +42,7 @@
 
       <div class="section-head">
         <h2 data-i18n="recentTransactions">Recent Transactions</h2>
-        <button class="link-btn" onclick="switchTab('insights')" data-i18n="reports">Insights</button>
+        <button class="link-btn" onclick="switchTab('insights')" data-i18n="reports">Reports</button>
       </div>
       <div id="homeTransactions" class="tx-list"></div>
     </main>
@@ -96,30 +94,33 @@
         <h2 class="card-title" data-i18n="whereItWent">Expenses by Category</h2>
         <div id="segmentedBar" class="segmented-bar"></div>
         <div id="categoryBreakdown" class="breakdown-list"></div>
+        <div class="donut-wrap">
+          <svg id="donutChart" class="donut-svg" viewBox="0 0 120 120"></svg>
+        </div>
       </section>
 
       <div class="export-row">
         <button id="exportCsvBtn" class="pill-btn primary flex1" data-i18n="exportCsv">Export CSV</button>
-        <button id="resetDemoBtn" class="pill-btn outline flex1" data-i18n="resetDemo">Reset Demo</button>
+        <button id="printPdfBtn" class="pill-btn outline flex1" data-i18n="exportPdf">Export PDF</button>
       </div>
     </main>
 
     <nav class="floating-nav">
       <button class="nav-pill active" data-tab="home" onclick="switchTab('home')">
-        <span>⌂</span><span class="nav-label" data-i18n="home">Home</span>
+        <span>⌂</span><span class="nav-label" data-i18n="home">Dashboard</span>
       </button>
       <button class="nav-pill" data-tab="budgets" onclick="switchTab('budgets')">
         <span>◫</span><span class="nav-label" data-i18n="budgets">Budgets</span>
       </button>
       <button class="nav-pill" data-tab="insights" onclick="switchTab('insights')">
-        <span>◔</span><span class="nav-label" data-i18n="reports">Insights</span>
+        <span>◔</span><span class="nav-label" data-i18n="reports">Reports</span>
       </button>
     </nav>
   </div>
 
   <div id="txModal" class="modal-backdrop">
     <div class="modal-card">
-      <h3 data-i18n="addTransaction">Add Transaction</h3>
+      <h3 id="txModalTitle" data-i18n="addTransaction">Add Transaction</h3>
       <div class="type-row">
         <button type="button" id="typeExpenseBtn" class="type-btn active" data-i18n="expense">Expense</button>
         <button type="button" id="typeIncomeBtn" class="type-btn" data-i18n="income">Income</button>
@@ -131,6 +132,52 @@
       <div class="modal-actions">
         <button id="cancelTxBtn" class="pill-btn outline flex1" data-i18n="cancel">Cancel</button>
         <button id="saveTxBtn" class="pill-btn primary flex1" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="scanModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 data-i18n="scanReceipt">Scan Receipt</h3>
+      <input id="receiptFileInput" type="file" accept="image/*" />
+      <div id="scanPreviewWrap" class="scan-preview"></div>
+      <input id="scanAmount" type="number" step="0.01" placeholder="Extracted Amount" />
+      <input id="scanDate" type="date" />
+      <div class="modal-actions">
+        <button id="cancelScanBtn" class="pill-btn outline flex1" data-i18n="cancel">Cancel</button>
+        <button id="confirmScanBtn" class="pill-btn primary flex1" data-i18n="confirmUse">Confirm & Use</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="hero-top">
+        <h3 data-i18n="settings">Settings</h3>
+        <button id="closeSettingsBtn" class="icon-btn">✕</button>
+      </div>
+      <div class="setting-group">
+        <div class="muted" data-i18n="language">Language</div>
+        <div class="chip-row">
+          <button id="langEnBtn" class="chip-btn">English</button>
+          <button id="langArBtn" class="chip-btn">العربية</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <div class="muted" data-i18n="currency">Currency</div>
+        <div id="currencyChips" class="chip-row"></div>
+      </div>
+      <div class="setting-group row-between">
+        <span data-i18n="darkMode">Dark Mode</span>
+        <button id="darkToggleBtn" class="chip-btn">Off</button>
+      </div>
+      <div class="setting-group">
+        <div class="muted" data-i18n="customCategories">Custom Categories</div>
+        <div class="row-gap">
+          <input id="newCatInput" type="text" placeholder="Category Name" />
+          <button id="addCatBtn" class="pill-btn primary">+</button>
+        </div>
+        <div id="settingsCatList" class="cat-mini-list"></div>
       </div>
     </div>
   </div>

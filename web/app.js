@@ -5,11 +5,13 @@ const i18n = {
   en: {
     monthlySummary: "Monthly Summary",
     totalBalance: "Monthly Balance",
-    add: "Add",
+    addTransaction: "Add Transaction",
+    editTransaction: "Edit Transaction",
+    scanReceipt: "Scan Receipt",
     budgets: "Budgets",
     edit: "Edit",
     recentTransactions: "Recent Transactions",
-    reports: "Insights",
+    reports: "Reports",
     overallBudget: "Overall Monthly Budget",
     setBudget: "Set Budget",
     categoryBudgets: "Category Budgets",
@@ -18,25 +20,32 @@ const i18n = {
     monthly: "Monthly",
     whereItWent: "Expenses by Category",
     exportCsv: "Export CSV",
-    resetDemo: "Reset Demo",
-    home: "Home",
-    addTransaction: "Add Transaction",
+    exportPdf: "Export PDF",
+    home: "Dashboard",
     expense: "Expense",
     income: "Income",
     cancel: "Cancel",
     save: "Save",
+    confirmUse: "Confirm & Use",
+    settings: "Settings",
+    language: "Language",
+    currency: "Currency",
+    darkMode: "Dark Mode",
+    customCategories: "Custom Categories",
     limit: "Limit",
     remaining: "Remaining"
   },
   ar: {
     monthlySummary: "الملخص الشهري",
     totalBalance: "الرصيد الشهري",
-    add: "إضافة",
+    addTransaction: "إضافة معاملة",
+    editTransaction: "تعديل معاملة",
+    scanReceipt: "مسح إيصال",
     budgets: "الميزانيات",
     edit: "تعديل",
     recentTransactions: "أحدث المعاملات",
     reports: "التقارير",
-    overallBudget: "الميزانية الإجمالية",
+    overallBudget: "الميزانية الشهرية الإجمالية",
     setBudget: "تعيين الميزانية",
     categoryBudgets: "ميزانيات الفئات",
     totalExpense: "إجمالي المصروفات",
@@ -44,24 +53,29 @@ const i18n = {
     monthly: "شهري",
     whereItWent: "المصروفات حسب الفئة",
     exportCsv: "تصدير CSV",
-    resetDemo: "إعادة ضبط",
-    home: "الرئيسية",
-    addTransaction: "إضافة معاملة",
+    exportPdf: "تصدير PDF",
+    home: "لوحة التحكم",
     expense: "مصروف",
     income: "دخل",
     cancel: "إلغاء",
     save: "حفظ",
+    confirmUse: "تأكيد واستخدام",
+    settings: "الإعدادات",
+    language: "اللغة",
+    currency: "العملة",
+    darkMode: "الوضع الداكن",
+    customCategories: "الفئات المخصصة",
     limit: "الحد",
     remaining: "المتبقي"
   }
 };
 
 const defaultCategories = [
-  { id: 1, name: "Food", color: "#10b981", limit: 1200 },
-  { id: 2, name: "Transport", color: "#38bdf8", limit: 600 },
-  { id: 3, name: "Education", color: "#7c6ff6", limit: 800 },
-  { id: 4, name: "Bills", color: "#f59e0b", limit: 1500 },
-  { id: 5, name: "Entertainment", color: "#ec4899", limit: 500 }
+  { id: 1, name: "Food", color: "#E53935", limit: 1200, custom: false },
+  { id: 2, name: "Transport", color: "#1E88E5", limit: 600, custom: false },
+  { id: 3, name: "Education", color: "#8E24AA", limit: 800, custom: false },
+  { id: 4, name: "Bills", color: "#FB8C00", limit: 1500, custom: false },
+  { id: 5, name: "Entertainment", color: "#43A047", limit: 500, custom: false }
 ];
 
 const defaultTransactions = [
@@ -75,9 +89,10 @@ const defaultTransactions = [
 let state = loadState();
 let chartMode = "weekly";
 let modalType = "EXPENSE";
+let editingTxId = null;
 
 function loadState() {
-  const saved = localStorage.getItem("spendwise_web_state");
+  const saved = localStorage.getItem("spendwise_web_v2");
   if (saved) return JSON.parse(saved);
   return {
     lang: "en",
@@ -90,7 +105,7 @@ function loadState() {
 }
 
 function saveState() {
-  localStorage.setItem("spendwise_web_state", JSON.stringify(state));
+  localStorage.setItem("spendwise_web_v2", JSON.stringify(state));
 }
 
 function sym() {
@@ -115,9 +130,6 @@ function applyTranslations() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
   document.body.classList.toggle("dark", state.dark);
-  document.getElementById("langBtn").textContent = state.lang === "ar" ? "EN" : "AR";
-  document.getElementById("currencyBtn").textContent = state.currency;
-  document.getElementById("themeBtn").textContent = state.dark ? "☀" : "☾";
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const k = el.dataset.i18n;
     if (dict[k]) el.textContent = dict[k];
@@ -142,12 +154,12 @@ function render() {
       .reduce((s, t) => s + t.amount, 0);
     const pct = cat.limit > 0 ? Math.round((spent / cat.limit) * 100) : 0;
     const fillPct = Math.min(100, pct);
-    const barColor = pct >= 100 ? "var(--red)" : pct >= 80 ? "var(--amber)" : cat.color;
+    const barColor = pct >= 100 ? "var(--red)" : pct >= 80 ? "var(--amber)" : "var(--emerald)";
     const badge = pct >= 80
       ? `<span class="lime-pill" style="${pct >= 100 ? "background:var(--red);color:#fff;" : ""}">${pct}%</span>`
       : `<span class="muted">${pct}%</span>`;
     pocketsEl.innerHTML += `
-      <div class="pocket-card">
+      <div class="pocket-card" onclick="switchTab('budgets')">
         <div class="pocket-top">
           <div class="pocket-icon">${cat.name[0]}</div>
           ${badge}
@@ -171,6 +183,7 @@ function render() {
           <div class="tx-sub">${tx.date}${tx.note ? " • " + tx.note : ""}</div>
         </div>
         <div class="tx-amount ${isInc ? "income" : ""}">${isInc ? "+" : "-"}${sym()} ${tx.amount.toFixed(2)}</div>
+        <button class="del-btn" style="color:var(--muted)" onclick="openEditTx(${tx.id})">✎</button>
         <button class="del-btn" onclick="deleteTx(${tx.id})">✕</button>
       </div>`;
   });
@@ -218,16 +231,18 @@ function render() {
   document.getElementById("insightsIncomePill").textContent = `${dict.income}: ${sym()} ${income.toFixed(0)}`;
   renderBarChart();
   renderBreakdown(expense);
+  renderSettings();
 }
 
 function renderBarChart() {
   const chart = document.getElementById("barChart");
+  const totalExp = state.transactions.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0);
   const buckets = chartMode === "weekly"
     ? [
         { label: "W1", val: 480 },
         { label: "W2", val: 620 },
         { label: "W3", val: 390 },
-        { label: "W4", val: state.transactions.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0) }
+        { label: "W4", val: totalExp }
       ]
     : [
         { label: "Jul", val: 1450 },
@@ -235,7 +250,7 @@ function renderBarChart() {
         { label: "Sep", val: 1590 },
         { label: "Oct", val: 1980 },
         { label: "Nov", val: 1840 },
-        { label: "Dec", val: state.transactions.filter(t => t.type === "EXPENSE").reduce((s, t) => s + t.amount, 0) }
+        { label: "Dec", val: totalExp }
       ];
   const maxVal = Math.max(...buckets.map(b => b.val), 1);
   chart.innerHTML = buckets.map(b => {
@@ -252,9 +267,14 @@ function renderBarChart() {
 function renderBreakdown(totalExpense) {
   const segEl = document.getElementById("segmentedBar");
   const listEl = document.getElementById("categoryBreakdown");
+  const donutEl = document.getElementById("donutChart");
   segEl.innerHTML = "";
   listEl.innerHTML = "";
+  donutEl.innerHTML = "";
   const total = Math.max(1, totalExpense);
+  const circumference = 2 * Math.PI * 44;
+  let offset = 0;
+
   state.categories.forEach(cat => {
     const spent = state.transactions
       .filter(t => t.type === "EXPENSE" && t.categoryId === cat.id)
@@ -269,13 +289,62 @@ function renderBreakdown(totalExpense) {
         <span class="muted">${pct}%</span>
         <strong>${sym()} ${spent.toFixed(2)}</strong>
       </div>`;
+    const dash = (spent / total) * circumference;
+    donutEl.innerHTML += `<circle cx="60" cy="60" r="44" fill="none" stroke="${cat.color}" stroke-width="18" stroke-dasharray="${dash} ${circumference}" stroke-dashoffset="${-offset}" />`;
+    offset += dash;
   });
+}
+
+function renderSettings() {
+  document.getElementById("langEnBtn").classList.toggle("active", state.lang === "en");
+  document.getElementById("langArBtn").classList.toggle("active", state.lang === "ar");
+  document.getElementById("darkToggleBtn").textContent = state.dark ? "ON" : "OFF";
+  document.getElementById("darkToggleBtn").classList.toggle("active", state.dark);
+
+  const curWrap = document.getElementById("currencyChips");
+  curWrap.innerHTML = currencies.map(c =>
+    `<button class="chip-btn ${state.currency === c ? "active" : ""}" onclick="setCurrency('${c}')">${c} (${currencySymbols[c]})</button>`
+  ).join("");
+
+  const catWrap = document.getElementById("settingsCatList");
+  catWrap.innerHTML = state.categories.map(c =>
+    `<div class="cat-mini-row"><span>${c.name}</span>${c.custom ? `<button class="del-btn" onclick="deleteCategory(${c.id})">✕</button>` : ""}</div>`
+  ).join("");
+}
+
+function setCurrency(c) {
+  state.currency = c;
+  saveState();
+  render();
+}
+
+function deleteCategory(id) {
+  state.categories = state.categories.filter(c => c.id !== id);
+  saveState();
+  render();
 }
 
 function deleteTx(id) {
   state.transactions = state.transactions.filter(t => t.id !== id);
   saveState();
   render();
+}
+
+function openEditTx(id) {
+  const tx = state.transactions.find(t => t.id === id);
+  if (!tx) return;
+  editingTxId = id;
+  modalType = tx.type;
+  document.getElementById("txModalTitle").textContent = i18n[state.lang].editTransaction;
+  document.getElementById("typeExpenseBtn").classList.toggle("active", modalType === "EXPENSE");
+  document.getElementById("typeIncomeBtn").classList.toggle("active", modalType === "INCOME");
+  const sel = document.getElementById("txCategory");
+  sel.innerHTML = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+  sel.value = tx.categoryId;
+  document.getElementById("txAmount").value = tx.amount;
+  document.getElementById("txDate").value = tx.date;
+  document.getElementById("txNote").value = tx.note || "";
+  document.getElementById("txModal").classList.add("open");
 }
 
 function editCatBudget(catId) {
@@ -289,26 +358,21 @@ function editCatBudget(catId) {
   }
 }
 
-document.getElementById("langBtn").onclick = () => {
-  state.lang = state.lang === "en" ? "ar" : "en";
+document.getElementById("openSettingsBtn").onclick = () => document.getElementById("settingsModal").classList.add("open");
+document.getElementById("closeSettingsBtn").onclick = () => document.getElementById("settingsModal").classList.remove("open");
+
+document.getElementById("langEnBtn").onclick = () => { state.lang = "en"; saveState(); render(); };
+document.getElementById("langArBtn").onclick = () => { state.lang = "ar"; saveState(); render(); };
+document.getElementById("darkToggleBtn").onclick = () => { state.dark = !state.dark; saveState(); render(); };
+
+document.getElementById("addCatBtn").onclick = () => {
+  const name = document.getElementById("newCatInput").value.trim();
+  if (!name) return;
+  state.categories.push({ id: Date.now(), name, color: "#0F766E", limit: 500, custom: true });
+  document.getElementById("newCatInput").value = "";
   saveState();
   render();
 };
-
-document.getElementById("currencyBtn").onclick = () => {
-  const idx = (currencies.indexOf(state.currency) + 1) % currencies.length;
-  state.currency = currencies[idx];
-  saveState();
-  render();
-};
-
-document.getElementById("themeBtn").onclick = () => {
-  state.dark = !state.dark;
-  saveState();
-  render();
-};
-
-document.getElementById("goBudgetsBtn").onclick = () => switchTab("budgets");
 
 document.getElementById("setOverallBtn").onclick = () => {
   const val = prompt("Overall Budget:", state.overallLimit);
@@ -348,23 +412,24 @@ document.getElementById("exportCsvBtn").onclick = () => {
   URL.revokeObjectURL(url);
 };
 
-document.getElementById("resetDemoBtn").onclick = () => {
-  localStorage.removeItem("spendwise_web_state");
-  state = loadState();
-  render();
-};
+document.getElementById("printPdfBtn").onclick = () => window.print();
 
-const modal = document.getElementById("txModal");
+const txModal = document.getElementById("txModal");
 document.getElementById("openAddBtn").onclick = () => {
+  editingTxId = null;
+  modalType = "EXPENSE";
+  document.getElementById("txModalTitle").textContent = i18n[state.lang].addTransaction;
+  document.getElementById("typeExpenseBtn").classList.add("active");
+  document.getElementById("typeIncomeBtn").classList.remove("active");
   const sel = document.getElementById("txCategory");
   sel.innerHTML = state.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
   document.getElementById("txDate").value = new Date().toISOString().slice(0, 10);
   document.getElementById("txAmount").value = "";
   document.getElementById("txNote").value = "";
-  modal.classList.add("open");
+  txModal.classList.add("open");
 };
 
-document.getElementById("cancelTxBtn").onclick = () => modal.classList.remove("open");
+document.getElementById("cancelTxBtn").onclick = () => txModal.classList.remove("open");
 
 document.getElementById("typeExpenseBtn").onclick = () => {
   modalType = "EXPENSE";
@@ -384,17 +449,41 @@ document.getElementById("saveTxBtn").onclick = () => {
   const categoryId = parseInt(document.getElementById("txCategory").value, 10);
   const date = document.getElementById("txDate").value || new Date().toISOString().slice(0, 10);
   const note = document.getElementById("txNote").value.trim();
-  state.transactions.push({
-    id: Date.now(),
-    type: modalType,
-    amount,
-    date,
-    categoryId,
-    note
-  });
+  if (editingTxId) {
+    const idx = state.transactions.findIndex(t => t.id === editingTxId);
+    if (idx !== -1) state.transactions[idx] = { id: editingTxId, type: modalType, amount, date, categoryId, note };
+  } else {
+    state.transactions.push({ id: Date.now(), type: modalType, amount, date, categoryId, note });
+  }
   saveState();
-  modal.classList.remove("open");
+  txModal.classList.remove("open");
   render();
+};
+
+const scanModal = document.getElementById("scanModal");
+document.getElementById("openScanBtn").onclick = () => {
+  document.getElementById("scanPreviewWrap").innerHTML = "";
+  document.getElementById("scanAmount").value = "48.50";
+  document.getElementById("scanDate").value = new Date().toISOString().slice(0, 10);
+  scanModal.classList.add("open");
+};
+document.getElementById("cancelScanBtn").onclick = () => scanModal.classList.remove("open");
+document.getElementById("receiptFileInput").onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("scanPreviewWrap").innerHTML = `<img src="${reader.result}" alt="Receipt" />`;
+  };
+  reader.readAsDataURL(file);
+};
+document.getElementById("confirmScanBtn").onclick = () => {
+  const amt = document.getElementById("scanAmount").value;
+  const dt = document.getElementById("scanDate").value;
+  scanModal.classList.remove("open");
+  document.getElementById("openAddBtn").click();
+  document.getElementById("txAmount").value = amt;
+  document.getElementById("txDate").value = dt;
 };
 
 render();
